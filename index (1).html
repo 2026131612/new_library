@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>서가 — 나의 독서 기록</title>
+  <meta name="description" content="읽은 책과 읽는 중인 책을 한곳에 기록하고 메모·별점·통계로 관리하는 개인 독서 아카이브." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+/* style.css
+ * 콘셉트: '도서관 카드 목록(card catalog)' — 따뜻한 종이 위 잉크.
+ * 팔레트: paper / ink / pine(주조색) / brass(별점·강조) / 선 색.
+ */
+
+:root {
+  --paper: #f1ede2;
+  --paper-card: #fbfaf4;
+  --ink: #23262f;
+  --ink-soft: #5d5f66;
+  --pine: #1f5246;
+  --pine-deep: #163b32;
+  --pine-tint: #e4ece7;
+  --brass: #b3812b;
+  --line: #d9d2c1;
+  --line-soft: #e7e1d3;
+  --danger: #9a3b34;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(35, 38, 47, 0.06), 0 8px 24px rgba(35, 38, 47, 0.06);
+  --display: "Fraunces", Georgia, serif;
+  --body: "Inter", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+/* hidden 속성이 붙은 요소는 어떤 display 규칙보다 우선해 숨긴다.
+ * (이 줄이 없으면 .modal/.auth/.topbar 의 display 규칙이 hidden을 덮어써
+ *  모달이 첫 화면부터 떠버린다.) */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font-family: var(--body);
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(35, 38, 47, 0.035) 1px, transparent 1px);
+  background-size: 22px 22px;
+  line-height: 1.55;
+}
+
+h1, h2, h3, h4 { margin: 0; font-family: var(--display); font-weight: 600; }
+button { font-family: inherit; cursor: pointer; }
+input, select, textarea { font-family: inherit; font-size: 0.95rem; }
+
+:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+
+/* ---------- 상단 바 ---------- */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.9rem 1.5rem;
+  background: var(--paper-card);
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 20;
+}
+.topbar__brand { display: flex; align-items: baseline; gap: 0.6rem; }
+.brand-mark { font-family: var(--display); font-weight: 700; font-size: 1.5rem; color: var(--pine-deep); letter-spacing: 0.04em; }
+.brand-sub { font-size: 0.7rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-soft); }
+.topbar__user { display: flex; align-items: center; gap: 0.9rem; }
+.user-name { font-size: 0.9rem; color: var(--ink-soft); }
+
+/* ---------- 버튼 ---------- */
+.btn {
+  border: 1px solid transparent; border-radius: 8px;
+  padding: 0.6rem 1.1rem; font-size: 0.92rem; font-weight: 600;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.btn--primary { background: var(--pine); color: #fff; }
+.btn--primary:hover { background: var(--pine-deep); }
+.btn--ghost { background: transparent; color: var(--pine); border-color: var(--line); }
+.btn--ghost:hover { background: var(--pine-tint); border-color: var(--pine); }
+.btn--block { width: 100%; }
+.btn--sm { padding: 0.42rem 0.8rem; font-size: 0.85rem; }
+.btn--xs { padding: 0.25rem 0.55rem; font-size: 0.78rem; }
+
+/* ---------- 입력 필드 ---------- */
+.field { display: block; margin-bottom: 0.9rem; }
+.field__label { display: block; font-size: 0.82rem; color: var(--ink-soft); margin-bottom: 0.3rem; }
+.field input, .search-bar input, .library-tools input,
+input[type="date"], select, textarea {
+  width: 100%; padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; color: var(--ink);
+}
+textarea { resize: vertical; }
+.inline-field { display: inline-flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; color: var(--ink-soft); }
+.form__msg { min-height: 1.1rem; margin: 0 0 0.6rem; font-size: 0.84rem; color: var(--danger); }
+
+/* ======================================================
+ *  인증 화면
+ * ====================================================== */
+.auth {
+  min-height: 100vh; display: grid; align-items: center;
+  grid-template-columns: 1.1fr 0.9fr; gap: 4rem;
+  max-width: 1100px; margin: 0 auto; padding: 3rem 2rem;
+}
+.auth__eyebrow { font-size: 0.75rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--pine); margin: 0 0 1rem; }
+.auth__title { font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1.08; font-weight: 600; color: var(--pine-deep); }
+.auth__lede { margin-top: 1.2rem; max-width: 38ch; color: var(--ink-soft); font-size: 1.02rem; }
+
+.auth__card {
+  background: var(--paper-card); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: var(--shadow); padding: 1.8rem;
+}
+.tabs { display: flex; gap: 0.4rem; margin-bottom: 1.4rem; border-bottom: 1px solid var(--line); }
+.tab {
+  border: none; background: none; padding: 0.6rem 0.4rem 0.8rem;
+  font-size: 0.95rem; font-weight: 600; color: var(--ink-soft);
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tab.is-active { color: var(--pine-deep); border-bottom-color: var(--pine); }
+
+/* ======================================================
+ *  앱 레이아웃
+ * ====================================================== */
+.app { max-width: 1180px; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
+
+.stats {
+  display: flex; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1.6rem;
+}
+.stat {
+  flex: 1 1 120px; background: var(--paper-card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 0.9rem 1rem; text-align: center;
+}
+.stat__num { display: block; font-family: var(--display); font-size: 1.7rem; font-weight: 600; color: var(--ink); }
+.stat__label { font-size: 0.78rem; color: var(--ink-soft); }
+.stat--accent .stat__num { color: var(--brass); }
+
+.app__grid { display: grid; grid-template-columns: 380px 1fr; gap: 1.5rem; align-items: start; }
+
+.panel {
+  background: var(--paper-card); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: var(--shadow); padding: 1.3rem;
+}
+.panel__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.panel__title { font-size: 1.2rem; color: var(--pine-deep); }
+
+/* ---------- 검색 ---------- */
+.search-bar { display: flex; gap: 0.5rem; }
+.search-bar input { flex: 1; }
+.search-hint { font-size: 0.82rem; color: var(--ink-soft); margin: 0.7rem 0; }
+.result-list { display: flex; flex-direction: column; gap: 0.7rem; max-height: 60vh; overflow-y: auto; }
+.result-row {
+  display: grid; grid-template-columns: 40px 1fr; gap: 0.7rem;
+  padding: 0.7rem; border: 1px solid var(--line-soft); border-radius: 8px;
+}
+.result-cover { width: 40px; height: 58px; object-fit: cover; border-radius: 3px; background: var(--pine-tint); }
+.result-cover--blank { display: grid; place-items: center; font-size: 0.7rem; color: var(--pine); }
+.result-title { margin: 0; font-weight: 600; font-size: 0.92rem; line-height: 1.3; }
+.result-author { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--ink-soft); }
+.result-meta { margin: 0.15rem 0 0; font-size: 0.74rem; color: var(--ink-soft); }
+.result-actions { grid-column: 1 / -1; display: flex; gap: 0.5rem; }
+.result-status { flex: 1; }
+
+/* ---------- 서재 도구 ---------- */
+.library-tools { display: flex; gap: 0.6rem; margin-bottom: 0.9rem; }
+.library-tools input { flex: 1; }
+.library-tools select { width: auto; }
+.filter-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.8rem; align-items: center; }
+.filter-row--minor { margin-bottom: 1.1rem; }
+.chip {
+  border: 1px solid var(--line); background: #fff; color: var(--ink-soft);
+  padding: 0.38rem 0.85rem; border-radius: 999px; font-size: 0.84rem; font-weight: 500;
+}
+.chip.is-active { background: var(--pine); color: #fff; border-color: var(--pine); }
+
+/* ---------- 책 카드 ---------- */
+.book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; }
+.book-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  overflow: hidden; cursor: pointer; transition: transform 0.12s, box-shadow 0.12s;
+  display: flex; flex-direction: column;
+}
+.book-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.book-cover { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: var(--pine-tint); }
+.book-cover--blank { display: grid; place-items: center; font-family: var(--display); font-size: 1.6rem; color: var(--pine); }
+.book-body { padding: 0.7rem 0.75rem 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.status-badge { align-self: flex-start; font-size: 0.7rem; font-weight: 600; padding: 0.12rem 0.5rem; border-radius: 4px; }
+.status--want { background: #eef0ea; color: #5d6650; }
+.status--reading { background: #e7eef5; color: #2f5a7a; }
+.status--done { background: var(--pine-tint); color: var(--pine-deep); }
+.book-title { font-size: 0.95rem; line-height: 1.3; }
+.book-author { margin: 0; font-size: 0.8rem; color: var(--ink-soft); }
+.book-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 0.2rem; }
+.no-rating { font-size: 0.75rem; color: var(--ink-soft); }
+.note-count { font-size: 0.72rem; color: var(--pine); }
+
+/* ---------- 별점 표시 ---------- */
+.stars { letter-spacing: 0.05em; font-size: 0.95rem; }
+.star { color: var(--line); }
+.star.star-full { color: var(--brass); }
+.star.star-half { background: linear-gradient(90deg, var(--brass) 50%, var(--line) 50%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+
+.empty { grid-column: 1 / -1; text-align: center; color: var(--ink-soft); padding: 2.5rem 1rem; font-size: 0.92rem; }
+.empty--sm { padding: 1rem; }
+
+/* ======================================================
+ *  모달
+ * ====================================================== */
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1.5rem; }
+.modal__backdrop { position: absolute; inset: 0; background: rgba(22, 24, 30, 0.45); }
+.modal__panel {
+  position: relative; background: var(--paper-card); border-radius: 16px;
+  width: 100%; max-width: 620px; max-height: 88vh; overflow-y: auto;
+  padding: 1.8rem; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+.modal__panel--narrow { max-width: 420px; }
+.modal__close {
+  position: absolute; top: 0.8rem; right: 1rem; border: none; background: none;
+  font-size: 1.6rem; line-height: 1; color: var(--ink-soft);
+}
+.modal__title { font-size: 1.3rem; color: var(--pine-deep); margin-bottom: 0.4rem; }
+.modal__lede { font-size: 0.86rem; color: var(--ink-soft); margin: 0 0 1.1rem; }
+
+/* ---------- 상세 ---------- */
+.detail-head { display: grid; grid-template-columns: 90px 1fr; gap: 1.1rem; margin-bottom: 1.4rem; }
+.detail-cover { width: 90px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 5px; background: var(--pine-tint); }
+.detail-cover--blank { display: grid; place-items: center; font-family: var(--display); font-size: 1.5rem; color: var(--pine); }
+.detail-title { font-size: 1.45rem; line-height: 1.2; color: var(--pine-deep); }
+.detail-author { margin: 0.3rem 0; color: var(--ink-soft); }
+.detail-meta { margin: 0 0 0.6rem; font-size: 0.8rem; color: var(--ink-soft); }
+.detail-remove { color: var(--danger); border-color: var(--line); }
+.detail-remove:hover { background: #f6e7e5; border-color: var(--danger); }
+
+.detail-section { padding: 1.1rem 0; border-top: 1px solid var(--line-soft); }
+.detail-label { font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 0.7rem; }
+.detail-hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink-soft); font-family: var(--body); font-size: 0.75rem; }
+
+.status-switch { display: flex; gap: 0.5rem; margin-bottom: 0.9rem; }
+.status-opt { flex: 1; border: 1px solid var(--line); background: #fff; color: var(--ink-soft); padding: 0.55rem; border-radius: 8px; font-weight: 600; }
+.status-opt.is-active { background: var(--pine); color: #fff; border-color: var(--pine); }
+.date-row { display: flex; gap: 1rem; }
+.date-row .inline-field { flex: 1; }
+.date-input { width: 100%; }
+
+.rating-edit { display: flex; align-items: center; gap: 0.4rem; }
+.rstar { font-size: 1.7rem; color: var(--line); cursor: pointer; line-height: 1; }
+.rstar.is-full { color: var(--brass); }
+.rstar.is-half { background: linear-gradient(90deg, var(--brass) 50%, var(--line) 50%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.rating-value { margin-left: 0.6rem; font-size: 0.9rem; color: var(--ink-soft); min-width: 3.5rem; }
+
+.note-form { margin-bottom: 1rem; }
+.note-type { display: flex; gap: 1.2rem; font-size: 0.86rem; margin-bottom: 0.5rem; color: var(--ink-soft); }
+.note-text { width: 100%; }
+.note-add-row { display: flex; gap: 0.6rem; margin-top: 0.5rem; }
+.note-page { width: 130px; }
+.note-list { display: flex; flex-direction: column; gap: 0.7rem; }
+.note-item { border: 1px solid var(--line-soft); border-left: 3px solid var(--line); border-radius: 8px; padding: 0.7rem 0.85rem; background: #fff; }
+.note-item--quote { border-left-color: var(--brass); background: #fdfaf2; }
+.note-item--memo { border-left-color: var(--pine); }
+.note-item__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; }
+.note-tag { font-size: 0.74rem; font-weight: 600; color: var(--pine-deep); }
+.note-date { font-size: 0.72rem; color: var(--ink-soft); }
+.note-body { margin: 0; font-size: 0.9rem; }
+.note-item__actions { display: flex; gap: 0.8rem; margin-top: 0.5rem; }
+.note-item__actions button { border: none; background: none; font-size: 0.78rem; color: var(--ink-soft); padding: 0; }
+.note-item__actions button:hover { color: var(--pine); text-decoration: underline; }
+
+.review-text { width: 100%; margin-bottom: 0.7rem; }
+
+/* ---------- 토스트 ---------- */
+.toast {
+  position: fixed; bottom: 1.6rem; left: 50%; transform: translate(-50%, 1rem);
+  background: var(--ink); color: #fff; padding: 0.7rem 1.2rem; border-radius: 999px;
+  font-size: 0.88rem; z-index: 60; opacity: 0; transition: opacity 0.25s, transform 0.25s;
+}
+.toast.is-show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ======================================================
+ *  반응형
+ * ====================================================== */
+@media (max-width: 900px) {
+  .auth { grid-template-columns: 1fr; gap: 2rem; padding: 2rem 1.5rem; }
+  .app__grid { grid-template-columns: 1fr; }
+  .result-list { max-height: none; }
+}
+@media (max-width: 520px) {
+  .stat { flex-basis: 30%; }
+  .book-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .detail-head { grid-template-columns: 70px 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+  </style>
+</head>
+<body>
+
+  <!-- ===== 상단 바 ===== -->
+  <header class="topbar" id="topbar" hidden>
+    <div class="topbar__brand">
+      <span class="brand-mark">서가</span>
+      <span class="brand-sub">Reading Archive</span>
+    </div>
+    <div class="topbar__user">
+      <span id="userName" class="user-name"></span>
+      <button id="logoutBtn" class="btn btn--ghost btn--sm" type="button">로그아웃</button>
+    </div>
+  </header>
+
+  <!-- ===== 인증 화면 ===== -->
+  <main id="authView" class="auth">
+    <div class="auth__intro">
+      <p class="auth__eyebrow">개인 독서 아카이브</p>
+      <h1 class="auth__title">읽은 책의 기록이<br />흩어지지 않게.</h1>
+      <p class="auth__lede">노트와 SNS에 흩어진 감상을 한곳에 모으세요. 메모, 인용구, 별점, 통계까지 한 권의 흐름으로 남습니다.</p>
+    </div>
+
+    <div class="auth__card">
+      <div class="tabs" role="tablist">
+        <button class="tab is-active" id="tabLogin" type="button" role="tab">로그인</button>
+        <button class="tab" id="tabSignup" type="button" role="tab">회원가입</button>
+      </div>
+
+      <!-- 로그인 폼 -->
+      <div id="loginForm" class="form">
+        <label class="field">
+          <span class="field__label">이메일</span>
+          <input id="loginEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span class="field__label">비밀번호</span>
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="비밀번호" />
+        </label>
+        <p class="form__msg" id="loginMsg"></p>
+        <button id="loginBtn" class="btn btn--primary btn--block" type="button">로그인</button>
+      </div>
+
+      <!-- 회원가입 폼 -->
+      <div id="signupForm" class="form" hidden>
+        <label class="field">
+          <span class="field__label">이메일</span>
+          <input id="signupEmail" type="email" autocomplete="email" placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span class="field__label">닉네임</span>
+          <input id="signupNickname" type="text" autocomplete="nickname" placeholder="표시될 이름" />
+        </label>
+        <label class="field">
+          <span class="field__label">비밀번호</span>
+          <input id="signupPassword" type="password" autocomplete="new-password" placeholder="6자 이상" />
+        </label>
+        <p class="form__msg" id="signupMsg"></p>
+        <button id="signupBtn" class="btn btn--primary btn--block" type="button">계정 만들기</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== 앱 화면 ===== -->
+  <main id="appView" class="app" hidden>
+
+    <!-- 통계 -->
+    <section class="stats" id="stats" aria-label="독서 통계"></section>
+
+    <div class="app__grid">
+
+      <!-- 책 검색 / 추가 -->
+      <section class="panel search-panel" aria-label="책 검색 및 추가">
+        <div class="panel__head">
+          <h2 class="panel__title">책 찾기</h2>
+          <button id="manualAddBtn" class="btn btn--ghost btn--sm" type="button">직접 추가</button>
+        </div>
+
+        <div class="search-bar">
+          <input id="searchInput" type="search" placeholder="제목, 저자로 검색" />
+          <button id="searchBtn" class="btn btn--primary btn--sm" type="button">검색</button>
+        </div>
+
+        <p class="search-hint" id="searchHint">검색어를 입력하면 도서 API에서 결과를 불러옵니다.</p>
+        <div id="searchResults" class="result-list"></div>
+      </section>
+
+      <!-- 내 서재 -->
+      <section class="panel library-panel" aria-label="내 서재">
+        <div class="panel__head">
+          <h2 class="panel__title">내 서재</h2>
+        </div>
+
+        <!-- 서재 내 검색 / 정렬 -->
+        <div class="library-tools">
+          <input id="libSearch" type="search" placeholder="서재에서 검색 (제목·저자)" />
+          <select id="libSort" aria-label="정렬">
+            <option value="recent">최근 추가순</option>
+            <option value="rating">별점 높은 순</option>
+            <option value="title">제목 가나다순</option>
+          </select>
+        </div>
+
+        <!-- 상태 필터 -->
+        <div class="filter-row" id="statusFilter" role="tablist" aria-label="상태 필터">
+          <button class="chip is-active" data-status="all" type="button">전체</button>
+          <button class="chip" data-status="want" type="button">읽고 싶은</button>
+          <button class="chip" data-status="reading" type="button">읽는 중</button>
+          <button class="chip" data-status="done" type="button">완독</button>
+        </div>
+
+        <!-- 별점 필터 -->
+        <div class="filter-row filter-row--minor">
+          <label class="inline-field">
+            <span>별점</span>
+            <select id="ratingFilter" aria-label="별점 필터">
+              <option value="all">전체</option>
+              <option value="4">★ 4.0 이상</option>
+              <option value="3">★ 3.0 이상</option>
+              <option value="2">★ 2.0 이상</option>
+              <option value="0">미평가</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="libraryList" class="book-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===== 책 상세 모달 ===== -->
+  <div id="detailModal" class="modal" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+      <button class="modal__close" data-close type="button" aria-label="닫기">×</button>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+  <!-- ===== 직접 추가 모달 ===== -->
+  <div id="manualModal" class="modal" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel modal__panel--narrow" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+      <button class="modal__close" data-close type="button" aria-label="닫기">×</button>
+      <h3 id="manualTitle" class="modal__title">책 직접 추가</h3>
+      <p class="modal__lede">API에 없는 책은 제목과 저자를 직접 입력해 담을 수 있습니다.</p>
+      <label class="field">
+        <span class="field__label">제목</span>
+        <input id="manualTitleInput" type="text" placeholder="책 제목" />
+      </label>
+      <label class="field">
+        <span class="field__label">저자</span>
+        <input id="manualAuthorInput" type="text" placeholder="저자" />
+      </label>
+      <label class="field">
+        <span class="field__label">초기 상태</span>
+        <select id="manualStatusInput">
+          <option value="want">읽고 싶은</option>
+          <option value="reading">읽는 중</option>
+          <option value="done">완독</option>
+        </select>
+      </label>
+      <p class="form__msg" id="manualMsg"></p>
+      <button id="manualSaveBtn" class="btn btn--primary btn--block" type="button">서재에 담기</button>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- 스크립트 (순서 중요) -->
+  <script>
+
+/* ===== js/storage.js ===== */
+/* storage.js
+ * localStorage를 안전하게 다루기 위한 얇은 래퍼.
+ * 모든 데이터는 JSON 문자열로 저장한다.
+ */
+const DB = {
+  read(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch (e) {
+      console.warn("DB.read 실패:", key, e);
+      return fallback;
+    }
+  },
+  write(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      // 저장 용량 초과 등
+      console.error("DB.write 실패:", key, e);
+      return false;
+    }
+  },
+  remove(key) {
+    localStorage.removeItem(key);
+  },
+};
+
+
+/* ===== js/auth.js ===== */
+/* auth.js
+ * 회원가입 / 로그인 / 로그아웃 처리.
+ * 백엔드가 없으므로 사용자 정보는 localStorage에 보관한다.
+ * 비밀번호는 평문 대신 SHA-256 해시로 저장한다.
+ *   - 주의: 클라이언트 측 해시는 "실서비스 수준의 보안"이 아니다.
+ *     실제 서비스라면 서버에서 bcrypt/argon2 + HTTPS로 처리해야 한다.
+ *     (과제용 데모이므로 한계를 명시)
+ */
+const AUTH = {
+  USERS_KEY: "ra_users",      // { [email]: { email, nickname, passwordHash } }
+  SESSION_KEY: "ra_session",  // 현재 로그인한 사용자의 email
+
+  /* 비밀번호 해시.
+   * crypto.subtle은 보안 컨텍스트(https/localhost)에서만 동작하므로,
+   * 그 외 환경(file://)을 위한 간단한 폴백 해시도 둔다. */
+  async hash(text) {
+    if (window.crypto && window.crypto.subtle) {
+      const data = new TextEncoder().encode(text);
+      const buf = await window.crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+    // 폴백: djb2 (보안용 아님, file:// 로컬 테스트 호환용)
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) {
+      h = (h * 33) ^ text.charCodeAt(i);
+    }
+    return "fallback_" + (h >>> 0).toString(16);
+  },
+
+  _users() {
+    return DB.read(this.USERS_KEY, {});
+  },
+
+  async signup({ email, password, nickname }) {
+    email = (email || "").trim().toLowerCase();
+    nickname = (nickname || "").trim();
+
+    if (!email || !password || !nickname) {
+      throw new Error("이메일, 비밀번호, 닉네임을 모두 입력해 주세요.");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error("이메일 형식이 올바르지 않습니다.");
+    }
+    if (password.length < 6) {
+      throw new Error("비밀번호는 6자 이상이어야 합니다.");
+    }
+
+    const users = this._users();
+    if (users[email]) {
+      throw new Error("이미 가입된 이메일입니다.");
+    }
+
+    users[email] = {
+      email,
+      nickname,
+      passwordHash: await this.hash(password),
+    };
+    DB.write(this.USERS_KEY, users);
+    DB.write(this.SESSION_KEY, email); // 가입 후 자동 로그인
+    return users[email];
+  },
+
+  async login({ email, password }) {
+    email = (email || "").trim().toLowerCase();
+    const users = this._users();
+    const user = users[email];
+    if (!user) {
+      throw new Error("가입되지 않은 이메일입니다.");
+    }
+    const hash = await this.hash(password);
+    if (hash !== user.passwordHash) {
+      throw new Error("비밀번호가 일치하지 않습니다.");
+    }
+    DB.write(this.SESSION_KEY, email);
+    return user;
+  },
+
+  logout() {
+    DB.remove(this.SESSION_KEY);
+  },
+
+  current() {
+    const email = DB.read(this.SESSION_KEY, null);
+    if (!email) return null;
+    return this._users()[email] || null;
+  },
+};
+
+
+/* ===== js/books.js ===== */
+/* books.js
+ * Google Books API로 도서를 검색한다.
+ *   - 엔드포인트: https://www.googleapis.com/books/v1/volumes?q=검색어
+ *   - API 키 불필요, 브라우저에서 직접 호출 가능(CORS 허용).
+ *   - 다른 도서 API(카카오/네이버 등)로 바꾸려면 search()의 fetch URL과
+ *     normalize() 매핑만 교체하면 된다. (단, 그 API들은 키 + 별도 서버가 필요)
+ */
+const BOOKS = {
+  async search(query) {
+    query = (query || "").trim();
+    if (!query) return [];
+
+    const url =
+      "https://www.googleapis.com/books/v1/volumes?maxResults=20&q=" +
+      encodeURIComponent(query);
+
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error("도서 검색 요청에 실패했습니다. (네트워크 상태 확인)");
+    }
+    const data = await res.json();
+    if (!data.items) return [];
+    return data.items.map((item) => this._normalize(item));
+  },
+
+  // Google Books 응답 1건을 내부 공통 형식으로 변환
+  _normalize(item) {
+    const v = item.volumeInfo || {};
+    let thumb = "";
+    if (v.imageLinks) {
+      thumb = v.imageLinks.thumbnail || v.imageLinks.smallThumbnail || "";
+      thumb = thumb.replace("http://", "https://"); // 혼합 콘텐츠 방지
+    }
+    return {
+      sourceId: item.id || "",
+      title: v.title || "(제목 없음)",
+      author: (v.authors && v.authors.join(", ")) || "저자 미상",
+      thumbnail: thumb,
+      publisher: v.publisher || "",
+      publishedDate: v.publishedDate || "",
+    };
+  },
+};
+
+
+/* ===== js/app.js ===== */
+/* app.js
+ * 화면 전환, 서재 데이터 관리, 검색/추가, 상세(상태·별점·메모·감상·인용구),
+ * 통계, 정렬/필터 등 전체 동작을 담당한다.
+ */
+
+/* ---------- 작은 도우미 ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+function uid() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+}
+function todayISO() {
+  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+}
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  t.classList.add("is-show");
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => {
+    t.classList.remove("is-show");
+    setTimeout(() => (t.hidden = true), 250);
+  }, 2200);
+}
+
+const STATUS_LABEL = { want: "읽고 싶은", reading: "읽는 중", done: "완독" };
+
+/* ---------- 전역 상태 ---------- */
+let LIB = [];                 // 현재 사용자의 서재(책 배열)
+let FILTER = { status: "all", search: "", sort: "recent", rating: "all" };
+let DETAIL_ID = null;         // 상세 모달에 열려 있는 책 id
+
+function libKey() {
+  const u = AUTH.current();
+  return u ? "ra_library_" + u.email : null;
+}
+function loadLibrary() {
+  LIB = DB.read(libKey(), []);
+}
+function saveLibrary() {
+  DB.write(libKey(), LIB);
+}
+function getBook(id) {
+  return LIB.find((b) => b.id === id);
+}
+
+/* ======================================================
+ *  화면 전환
+ * ====================================================== */
+function showApp() {
+  const u = AUTH.current();
+  $("#authView").hidden = true;
+  $("#appView").hidden = false;
+  $("#topbar").hidden = false;
+  $("#userName").textContent = u.nickname + " 님";
+  loadLibrary();
+  renderStats();
+  renderLibrary();
+}
+function showAuth() {
+  $("#appView").hidden = true;
+  $("#topbar").hidden = true;
+  $("#authView").hidden = false;
+}
+
+/* ======================================================
+ *  인증 화면 동작
+ * ====================================================== */
+function initAuthUI() {
+  const tabLogin = $("#tabLogin");
+  const tabSignup = $("#tabSignup");
+  const loginForm = $("#loginForm");
+  const signupForm = $("#signupForm");
+
+  tabLogin.addEventListener("click", () => {
+    tabLogin.classList.add("is-active");
+    tabSignup.classList.remove("is-active");
+    loginForm.hidden = false;
+    signupForm.hidden = true;
+  });
+  tabSignup.addEventListener("click", () => {
+    tabSignup.classList.add("is-active");
+    tabLogin.classList.remove("is-active");
+    signupForm.hidden = false;
+    loginForm.hidden = true;
+  });
+
+  $("#loginBtn").addEventListener("click", async () => {
+    const msg = $("#loginMsg");
+    msg.textContent = "";
+    try {
+      await AUTH.login({
+        email: $("#loginEmail").value,
+        password: $("#loginPassword").value,
+      });
+      showApp();
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  });
+
+  $("#signupBtn").addEventListener("click", async () => {
+    const msg = $("#signupMsg");
+    msg.textContent = "";
+    try {
+      await AUTH.signup({
+        email: $("#signupEmail").value,
+        password: $("#signupPassword").value,
+        nickname: $("#signupNickname").value,
+      });
+      toast("가입을 환영합니다!");
+      showApp();
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  });
+
+  // Enter 키로 제출
+  $("#loginPassword").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("#loginBtn").click();
+  });
+  $("#signupPassword").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("#signupBtn").click();
+  });
+
+  $("#logoutBtn").addEventListener("click", () => {
+    AUTH.logout();
+    LIB = [];
+    showAuth();
+  });
+}
+
+/* ======================================================
+ *  책 검색 및 추가
+ * ====================================================== */
+function initSearchUI() {
+  const input = $("#searchInput");
+  const doSearch = async () => {
+    const q = input.value.trim();
+    const hint = $("#searchHint");
+    const list = $("#searchResults");
+    if (!q) {
+      hint.textContent = "검색어를 입력해 주세요.";
+      return;
+    }
+    hint.textContent = "검색 중…";
+    list.innerHTML = "";
+    try {
+      const results = await BOOKS.search(q);
+      if (results.length === 0) {
+        hint.textContent = "검색 결과가 없습니다. ‘직접 추가’로 담아보세요.";
+        return;
+      }
+      hint.textContent = results.length + "건의 결과";
+      list.innerHTML = results.map(renderResultRow).join("");
+      // 추가 버튼 연결
+      $$(".result-add", list).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const data = JSON.parse(btn.dataset.book);
+          const status = btn.closest(".result-row").querySelector(".result-status").value;
+          addBook(data, status);
+        });
+      });
+    } catch (e) {
+      hint.textContent = e.message;
+    }
+  };
+
+  $("#searchBtn").addEventListener("click", doSearch);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") doSearch();
+  });
+
+  // 직접 추가 모달
+  $("#manualAddBtn").addEventListener("click", () => openModal("#manualModal"));
+  $("#manualSaveBtn").addEventListener("click", () => {
+    const title = $("#manualTitleInput").value.trim();
+    const author = $("#manualAuthorInput").value.trim();
+    const status = $("#manualStatusInput").value;
+    const msg = $("#manualMsg");
+    if (!title) {
+      msg.textContent = "제목은 필수입니다.";
+      return;
+    }
+    const ok = addBook(
+      { sourceId: "", title, author: author || "저자 미상", thumbnail: "", publisher: "", publishedDate: "" },
+      status
+    );
+    if (ok) {
+      msg.textContent = "";
+      $("#manualTitleInput").value = "";
+      $("#manualAuthorInput").value = "";
+      closeModal("#manualModal");
+    } else {
+      msg.textContent = "이미 서재에 있는 책입니다.";
+    }
+  });
+}
+
+function renderResultRow(b) {
+  const cover = b.thumbnail
+    ? `<img class="result-cover" src="${escapeHtml(b.thumbnail)}" alt="" loading="lazy" />`
+    : `<div class="result-cover result-cover--blank">책</div>`;
+  return `
+    <div class="result-row">
+      ${cover}
+      <div class="result-info">
+        <p class="result-title">${escapeHtml(b.title)}</p>
+        <p class="result-author">${escapeHtml(b.author)}</p>
+        ${b.publishedDate ? `<p class="result-meta">${escapeHtml(b.publisher)} · ${escapeHtml(b.publishedDate)}</p>` : ""}
+      </div>
+      <div class="result-actions">
+        <select class="result-status" aria-label="초기 상태">
+          <option value="want">읽고 싶은</option>
+          <option value="reading">읽는 중</option>
+          <option value="done">완독</option>
+        </select>
+        <button class="btn btn--primary btn--sm result-add" type="button"
+          data-book='${escapeHtml(JSON.stringify(b))}'>담기</button>
+      </div>
+    </div>`;
+}
+
+/* 중복 판별: sourceId가 있으면 우선 비교, 없으면 제목+저자 비교 */
+function isDuplicate(data) {
+  const key = (data.title + "|" + data.author).toLowerCase().replace(/\s+/g, "");
+  return LIB.some((b) => {
+    if (data.sourceId && b.sourceId) return b.sourceId === data.sourceId;
+    return (b.title + "|" + b.author).toLowerCase().replace(/\s+/g, "") === key;
+  });
+}
+
+function addBook(data, status) {
+  if (isDuplicate(data)) {
+    toast("이미 서재에 담긴 책입니다.");
+    return false;
+  }
+  const now = todayISO();
+  const book = {
+    id: uid(),
+    sourceId: data.sourceId || "",
+    title: data.title,
+    author: data.author,
+    thumbnail: data.thumbnail || "",
+    publisher: data.publisher || "",
+    publishedDate: data.publishedDate || "",
+    status: status || "want",
+    rating: 0,
+    startedAt: status === "reading" || status === "done" ? now : null,
+    finishedAt: status === "done" ? now : null,
+    review: "",
+    addedAt: new Date().toISOString(),
+    notes: [],
+  };
+  LIB.push(book);
+  saveLibrary();
+  renderStats();
+  renderLibrary();
+  toast(`‘${book.title}’ 추가됨`);
+  return true;
+}
+
+/* ======================================================
+ *  통계
+ * ====================================================== */
+function renderStats() {
+  const total = LIB.length;
+  const want = LIB.filter((b) => b.status === "want").length;
+  const reading = LIB.filter((b) => b.status === "reading").length;
+  const done = LIB.filter((b) => b.status === "done").length;
+  const rated = LIB.filter((b) => b.rating > 0);
+  const avg = rated.length
+    ? (rated.reduce((s, b) => s + b.rating, 0) / rated.length).toFixed(1)
+    : "—";
+
+  $("#stats").innerHTML = `
+    <div class="stat"><span class="stat__num">${total}</span><span class="stat__label">전체</span></div>
+    <div class="stat"><span class="stat__num">${want}</span><span class="stat__label">읽고 싶은</span></div>
+    <div class="stat"><span class="stat__num">${reading}</span><span class="stat__label">읽는 중</span></div>
+    <div class="stat"><span class="stat__num">${done}</span><span class="stat__label">완독</span></div>
+    <div class="stat stat--accent"><span class="stat__num">${avg}</span><span class="stat__label">평균 별점</span></div>
+  `;
+}
+
+/* ======================================================
+ *  별점 표시(읽기 전용)
+ * ====================================================== */
+function starsHTML(rating) {
+  let html = "";
+  for (let i = 1; i <= 5; i++) {
+    let cls = "star-off";
+    if (rating >= i) cls = "star-full";
+    else if (rating >= i - 0.5) cls = "star-half";
+    html += `<span class="star ${cls}">★</span>`;
+  }
+  return `<span class="stars">${html}</span>`;
+}
+
+/* ======================================================
+ *  내 서재 목록
+ * ====================================================== */
+function initLibraryUI() {
+  $("#libSearch").addEventListener("input", (e) => {
+    FILTER.search = e.target.value.trim().toLowerCase();
+    renderLibrary();
+  });
+  $("#libSort").addEventListener("change", (e) => {
+    FILTER.sort = e.target.value;
+    renderLibrary();
+  });
+  $("#ratingFilter").addEventListener("change", (e) => {
+    FILTER.rating = e.target.value;
+    renderLibrary();
+  });
+  $$("#statusFilter .chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      $$("#statusFilter .chip").forEach((c) => c.classList.remove("is-active"));
+      chip.classList.add("is-active");
+      FILTER.status = chip.dataset.status;
+      renderLibrary();
+    });
+  });
+}
+
+function applyFilters(list) {
+  let out = list.slice();
+
+  if (FILTER.status !== "all") {
+    out = out.filter((b) => b.status === FILTER.status);
+  }
+  if (FILTER.search) {
+    out = out.filter(
+      (b) =>
+        b.title.toLowerCase().includes(FILTER.search) ||
+        b.author.toLowerCase().includes(FILTER.search)
+    );
+  }
+  if (FILTER.rating !== "all") {
+    const r = parseFloat(FILTER.rating);
+    if (r === 0) out = out.filter((b) => !b.rating);       // 미평가
+    else out = out.filter((b) => b.rating >= r);
+  }
+
+  if (FILTER.sort === "recent") {
+    out.sort((a, b) => new Date(b.addedAt) - new Date(a.addedAt));
+  } else if (FILTER.sort === "rating") {
+    out.sort((a, b) => b.rating - a.rating);
+  } else if (FILTER.sort === "title") {
+    out.sort((a, b) => a.title.localeCompare(b.title, "ko"));
+  }
+  return out;
+}
+
+function renderLibrary() {
+  const wrap = $("#libraryList");
+  const books = applyFilters(LIB);
+
+  if (LIB.length === 0) {
+    wrap.innerHTML = `<p class="empty">아직 담은 책이 없습니다.<br />왼쪽에서 책을 검색해 서재를 채워보세요.</p>`;
+    return;
+  }
+  if (books.length === 0) {
+    wrap.innerHTML = `<p class="empty">조건에 맞는 책이 없습니다.</p>`;
+    return;
+  }
+
+  wrap.innerHTML = books.map(renderBookCard).join("");
+  $$(".book-card", wrap).forEach((card) => {
+    card.addEventListener("click", () => openDetail(card.dataset.id));
+  });
+}
+
+function renderBookCard(b) {
+  const cover = b.thumbnail
+    ? `<img class="book-cover" src="${escapeHtml(b.thumbnail)}" alt="" loading="lazy" />`
+    : `<div class="book-cover book-cover--blank">${escapeHtml(b.title.slice(0, 2))}</div>`;
+  const noteCount = b.notes.length;
+  return `
+    <article class="book-card" data-id="${b.id}" tabindex="0" role="button">
+      ${cover}
+      <div class="book-body">
+        <span class="status-badge status--${b.status}">${STATUS_LABEL[b.status]}</span>
+        <h3 class="book-title">${escapeHtml(b.title)}</h3>
+        <p class="book-author">${escapeHtml(b.author)}</p>
+        <div class="book-foot">
+          ${b.rating ? starsHTML(b.rating) : `<span class="no-rating">미평가</span>`}
+          ${noteCount ? `<span class="note-count">메모 ${noteCount}</span>` : ""}
+        </div>
+      </div>
+    </article>`;
+}
+
+/* ======================================================
+ *  책 상세 모달
+ * ====================================================== */
+function openDetail(id) {
+  DETAIL_ID = id;
+  renderDetail();
+  openModal("#detailModal");
+}
+
+function renderDetail() {
+  const b = getBook(DETAIL_ID);
+  if (!b) return;
+  const c = $("#detailContent");
+
+  const cover = b.thumbnail
+    ? `<img class="detail-cover" src="${escapeHtml(b.thumbnail)}" alt="" />`
+    : `<div class="detail-cover detail-cover--blank">${escapeHtml(b.title.slice(0, 2))}</div>`;
+
+  // 메모/인용구 목록 (시간순)
+  const notes = b.notes
+    .slice()
+    .sort((a, b2) => new Date(a.createdAt) - new Date(b2.createdAt));
+  const notesHTML = notes.length
+    ? notes.map(renderNote).join("")
+    : `<p class="empty empty--sm">아직 메모가 없습니다.</p>`;
+
+  c.innerHTML = `
+    <div class="detail-head">
+      ${cover}
+      <div class="detail-headinfo">
+        <h2 class="detail-title" id="detailTitle">${escapeHtml(b.title)}</h2>
+        <p class="detail-author">${escapeHtml(b.author)}</p>
+        ${b.publishedDate ? `<p class="detail-meta">${escapeHtml(b.publisher)} ${escapeHtml(b.publishedDate)}</p>` : ""}
+        <button class="btn btn--ghost btn--sm detail-remove" type="button">서재에서 삭제</button>
+      </div>
+    </div>
+
+    <!-- 상태 -->
+    <section class="detail-section">
+      <h4 class="detail-label">독서 상태</h4>
+      <div class="status-switch">
+        ${["want", "reading", "done"].map((s) =>
+          `<button class="status-opt ${b.status === s ? "is-active" : ""}" data-status="${s}" type="button">${STATUS_LABEL[s]}</button>`
+        ).join("")}
+      </div>
+      <div class="date-row">
+        <label class="inline-field"><span>시작일</span>
+          <input type="date" class="date-input" data-field="startedAt" value="${b.startedAt || ""}" /></label>
+        <label class="inline-field"><span>완료일</span>
+          <input type="date" class="date-input" data-field="finishedAt" value="${b.finishedAt || ""}" /></label>
+      </div>
+    </section>
+
+    <!-- 별점 -->
+    <section class="detail-section">
+      <h4 class="detail-label">별점</h4>
+      <div class="rating-edit" id="ratingEdit">
+        ${[1, 2, 3, 4, 5].map((i) => `<span class="rstar" data-i="${i}">★</span>`).join("")}
+        <span class="rating-value" id="ratingValue">${b.rating ? b.rating.toFixed(1) : "미평가"}</span>
+        <button class="btn btn--ghost btn--xs" id="ratingClear" type="button">지우기</button>
+      </div>
+    </section>
+
+    <!-- 메모 / 인용구 -->
+    <section class="detail-section">
+      <h4 class="detail-label">메모 · 인용구</h4>
+      <div class="note-form">
+        <div class="note-type">
+          <label><input type="radio" name="noteType" value="memo" checked /> 메모</label>
+          <label><input type="radio" name="noteType" value="quote" /> 인용구</label>
+        </div>
+        <textarea id="noteText" class="note-text" rows="2" placeholder="떠오른 생각이나 인용하고 싶은 문장"></textarea>
+        <div class="note-add-row">
+          <input id="notePage" class="note-page" type="number" min="0" placeholder="쪽수(인용구)" />
+          <button id="noteAddBtn" class="btn btn--primary btn--sm" type="button">기록 추가</button>
+        </div>
+      </div>
+      <div class="note-list">${notesHTML}</div>
+    </section>
+
+    <!-- 감상문 -->
+    <section class="detail-section">
+      <h4 class="detail-label">감상문 <span class="detail-hint">완독 후 긴 글</span></h4>
+      <textarea id="reviewText" class="review-text" rows="5" placeholder="이 책에 대한 감상을 남겨보세요.">${escapeHtml(b.review)}</textarea>
+      <button id="reviewSaveBtn" class="btn btn--primary btn--sm" type="button">감상문 저장</button>
+    </section>
+  `;
+
+  wireDetailEvents(b);
+}
+
+function renderNote(n) {
+  const date = new Date(n.createdAt).toLocaleDateString("ko-KR");
+  const tag = n.type === "quote" ? "인용구" : "메모";
+  const page = n.type === "quote" && n.page ? ` · p.${escapeHtml(n.page)}` : "";
+  return `
+    <div class="note-item note-item--${n.type}" data-note="${n.id}">
+      <div class="note-item__head">
+        <span class="note-tag">${tag}${page}</span>
+        <span class="note-date">${date}</span>
+      </div>
+      <p class="note-body">${escapeHtml(n.text).replace(/\n/g, "<br />")}</p>
+      <div class="note-item__actions">
+        <button class="note-edit" type="button">수정</button>
+        <button class="note-del" type="button">삭제</button>
+      </div>
+    </div>`;
+}
+
+function wireDetailEvents(b) {
+  // 삭제
+  $(".detail-remove").addEventListener("click", () => {
+    if (confirm(`‘${b.title}’ 을(를) 서재에서 삭제할까요?`)) {
+      LIB = LIB.filter((x) => x.id !== b.id);
+      saveLibrary();
+      closeModal("#detailModal");
+      renderStats();
+      renderLibrary();
+      toast("삭제되었습니다.");
+    }
+  });
+
+  // 상태 변경 (자동 날짜 기록)
+  $$(".status-opt").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.status;
+      b.status = next;
+      const today = todayISO();
+      if ((next === "reading" || next === "done") && !b.startedAt) b.startedAt = today;
+      if (next === "done" && !b.finishedAt) b.finishedAt = today;
+      saveLibrary();
+      renderDetail();
+      renderStats();
+      renderLibrary();
+    });
+  });
+
+  // 날짜 직접 수정
+  $$(".date-input").forEach((inp) => {
+    inp.addEventListener("change", () => {
+      b[inp.dataset.field] = inp.value || null;
+      saveLibrary();
+      renderLibrary();
+    });
+  });
+
+  // 별점 (0.5 단위) — 별 위에서 좌측 절반=0.5, 우측 절반=1.0
+  const ratingEdit = $("#ratingEdit");
+  const paint = (val) => {
+    $$(".rstar", ratingEdit).forEach((star) => {
+      const i = parseInt(star.dataset.i, 10);
+      star.classList.remove("is-full", "is-half");
+      if (val >= i) star.classList.add("is-full");
+      else if (val >= i - 0.5) star.classList.add("is-half");
+    });
+  };
+  paint(b.rating);
+  $$(".rstar", ratingEdit).forEach((star) => {
+    const i = parseInt(star.dataset.i, 10);
+    star.addEventListener("mousemove", (e) => {
+      const rect = star.getBoundingClientRect();
+      const half = e.offsetX < rect.width / 2 ? 0.5 : 1;
+      paint(i - 1 + half);
+    });
+    star.addEventListener("mouseleave", () => paint(b.rating));
+    star.addEventListener("click", (e) => {
+      const rect = star.getBoundingClientRect();
+      const half = e.offsetX < rect.width / 2 ? 0.5 : 1;
+      b.rating = i - 1 + half;
+      $("#ratingValue").textContent = b.rating.toFixed(1);
+      paint(b.rating);
+      saveLibrary();
+      renderStats();
+      renderLibrary();
+    });
+  });
+  $("#ratingClear").addEventListener("click", () => {
+    b.rating = 0;
+    $("#ratingValue").textContent = "미평가";
+    paint(0);
+    saveLibrary();
+    renderStats();
+    renderLibrary();
+  });
+
+  // 메모/인용구 추가
+  $("#noteAddBtn").addEventListener("click", () => {
+    const text = $("#noteText").value.trim();
+    if (!text) return;
+    const type = $('input[name="noteType"]:checked').value;
+    const page = $("#notePage").value.trim();
+    b.notes.push({
+      id: uid(),
+      type,
+      text,
+      page: type === "quote" ? page : "",
+      createdAt: new Date().toISOString(),
+    });
+    saveLibrary();
+    renderDetail();
+    renderLibrary();
+  });
+
+  // 메모 수정 / 삭제
+  $$(".note-item").forEach((item) => {
+    const noteId = item.dataset.note;
+    item.querySelector(".note-del").addEventListener("click", () => {
+      b.notes = b.notes.filter((n) => n.id !== noteId);
+      saveLibrary();
+      renderDetail();
+      renderLibrary();
+    });
+    item.querySelector(".note-edit").addEventListener("click", () => {
+      const note = b.notes.find((n) => n.id === noteId);
+      const updated = prompt("메모 수정", note.text);
+      if (updated !== null) {
+        note.text = updated.trim();
+        saveLibrary();
+        renderDetail();
+      }
+    });
+  });
+
+  // 감상문 저장
+  $("#reviewSaveBtn").addEventListener("click", () => {
+    b.review = $("#reviewText").value;
+    saveLibrary();
+    toast("감상문이 저장되었습니다.");
+  });
+}
+
+/* ======================================================
+ *  모달 공통
+ * ====================================================== */
+function openModal(sel) {
+  $(sel).hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeModal(sel) {
+  $(sel).hidden = true;
+  document.body.style.overflow = "";
+}
+function initModals() {
+  $$("[data-close]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const modal = el.closest(".modal");
+      closeModal("#" + modal.id);
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      $$(".modal").forEach((m) => {
+        if (!m.hidden) closeModal("#" + m.id);
+      });
+    }
+  });
+}
+
+/* ======================================================
+ *  시작
+ * ====================================================== */
+function init() {
+  initAuthUI();
+  initSearchUI();
+  initLibraryUI();
+  initModals();
+
+  if (AUTH.current()) showApp();
+  else showAuth();
+}
+document.addEventListener("DOMContentLoaded", init);
+
+
+  </script>
+</body>
+</html>
